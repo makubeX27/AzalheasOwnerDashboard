@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>Azalhea's Café — Admin Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="azalheas_admin.css"/>
+</head>
+<body>
+<div class="az-toast" id="azToast"></div>
+
+<!-- ════════ TOPBAR ════════ -->
+<div class="topbar">
+  <div class="topbar-brand">
+    <div class="topbar-logo">A</div>
+    <div>
+      <div class="topbar-name">Azalhea's Café</div>
+      <div class="topbar-sub">Owner Dashboard</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="topbar-time" id="clockEl"></div>
+    <button id="soundToggleBtn" title="Toggle order sound alerts" style="
+      background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);
+      color:#fff;font-size:13px;font-weight:600;padding:5px 12px;border-radius:20px;
+      cursor:pointer;transition:all 0.2s;display:flex;align-items:center;gap:6px;
+      font-family:'DM Sans',sans-serif;">
+      🔔 <span id="soundLabel">Sound: ON</span>
+    </button>
+    <div class="admin-badge">Admin</div>
+  </div>
+</div>
+
+<!-- ════════ NAV TABS ════════ -->
+<div class="nav-tabs">
+  <button class="nav-btn active" data-page="orders">📋 Orders <span class="new-badge" id="newBadge">0</span></button>
+  <button class="nav-btn" data-page="pos">🖥️ POS</button>
+  <button class="nav-btn" data-page="inventory">📦 Inventory</button>
+  <button class="nav-btn" data-page="tables">🪑 Tables</button>
+  <button class="nav-btn" data-page="revenue">💰 Revenue</button>
+  <button class="nav-btn" data-page="sales">📊 Sales Analytics</button>
+  <button class="nav-btn" data-page="menu">🧋 Menu</button>
+</div>
+
+<!-- ════════════════════════════════════════
+     PAGE: ORDERS (today, live)
+════════════════════════════════════════ -->
+<div class="page active" id="page-orders">
+  <div class="stats-row">
+    <div class="stat-card s-rose">
+      <div class="stat-label">Today's Orders</div>
+      <div class="stat-value" id="st-orders">—</div>
+      <div class="stat-sub">All statuses</div>
+    </div>
+    <div class="stat-card s-green">
+      <div class="stat-label">Today's Sales</div>
+      <div class="stat-value" id="st-sales">—</div>
+      <div class="stat-sub">Excl. cancelled</div>
+    </div>
+    <div class="stat-card s-amber">
+      <div class="stat-label">Pending</div>
+      <div class="stat-value" id="st-pending">—</div>
+      <div class="stat-sub">Need action</div>
+    </div>
+    <div class="stat-card s-blue">
+      <div class="stat-label">Avg. Order</div>
+      <div class="stat-value" id="st-avg">—</div>
+      <div class="stat-sub">Per transaction</div>
+    </div>
+  </div>
+  <div class="sec-hdr">
+    <div class="sec-title">Incoming Orders — Today</div>
+    <button class="filter-btn secondary" id="refreshOrders">🔄 Refresh</button>
+  </div>
+  <div class="status-filter">
+    <button class="sf-btn active" data-filter="all">All <span class="sf-count" id="cnt-all">0</span></button>
+    <button class="sf-btn" data-filter="pending">🟡 Pending <span class="sf-count" id="cnt-pending">0</span></button>
+    <button class="sf-btn" data-filter="preparing">🔵 Preparing <span class="sf-count" id="cnt-preparing">0</span></button>
+    <button class="sf-btn" data-filter="ready">🟢 Ready <span class="sf-count" id="cnt-ready">0</span></button>
+    <button class="sf-btn" data-filter="done">✅ Done <span class="sf-count" id="cnt-done">0</span></button>
+    <button class="sf-btn" data-filter="cancelled">❌ Cancelled <span class="sf-count" id="cnt-cancelled">0</span></button>
+  </div>
+  <div class="orders-list" id="ordersList"></div>
+</div>
+
+<!-- ════════════════════════════════════════
+     PAGE: POS SYSTEM
+════════════════════════════════════════ -->
+<div class="page" id="page-pos">
+  <div class="stats-row" style="margin-bottom:16px;">
+    <div class="stat-card s-rose">
+      <div class="stat-label">POS Sales Today</div>
+      <div class="stat-value" id="pos-stat-sales">₱0</div>
+      <div class="stat-sub" id="pos-stat-orders">0 transactions</div>
+    </div>
+    <div class="stat-card s-green">
+      <div class="stat-label">Last Transaction</div>
+      <div class="stat-value" id="pos-stat-last">—</div>
+      <div class="stat-sub" id="pos-stat-last-time">—</div>
+    </div>
+    <div class="stat-card s-amber">
+      <div class="stat-label">Items in Cart</div>
+      <div class="stat-value" id="pos-stat-items">0</div>
+      <div class="stat-sub">Current order</div>
+    </div>
+    <div class="stat-card s-blue">
+      <div class="stat-label">Cart Total</div>
+      <div class="stat-value" id="pos-stat-total">₱0</div>
+      <div class="stat-sub">Before checkout</div>
+    </div>
+  </div>
+
+  <div class="pos-layout">
+    <!-- Menu Panel -->
+    <div class="pos-menu-panel">
+      <div class="pos-menu-hdr">
+        <input class="pos-search" id="posSearch" placeholder="🔍 Search menu…" autocomplete="off"/>
+      </div>
+      <div style="padding:10px 14px 0;border-bottom:1.5px solid var(--border);">
+        <div class="pos-cat-tabs" id="posCatTabs"></div>
+      </div>
+      <div class="pos-items-grid" id="posItemsGrid">
+        <div class="loading-msg">Loading menu…</div>
+      </div>
+    </div>
+
+    <!-- Cart Panel -->
+    <div class="pos-cart-panel">
+      <div class="pos-cart-hdr">
+        <div class="pos-cart-title">🛒 Current Order</div>
+        <button class="pos-cart-clear" id="posClearCart">Clear</button>
+      </div>
+      <div class="pos-cart-items" id="posCartItems">
+        <div class="pos-cart-empty">Tap an item to add it</div>
+      </div>
+      <div class="pos-cart-footer">
+        <div class="pos-cart-subtotal"><span>Subtotal</span><span id="posSubtotal">₱0.00</span></div>
+        <div class="pos-cart-total"><span>Total</span><span id="posTotal">₱0.00</span></div>
+        <div style="font-size:11px;font-weight:600;color:var(--muted);letter-spacing:0.5px;text-transform:uppercase;margin-bottom:5px;">Order Type</div>
+        <div class="pos-order-type-row">
+          <button class="pos-otype-btn active" data-type="dine">🪑 Dine-in</button>
+          <button class="pos-otype-btn" data-type="takeout">🥡 Takeout</button>
+        </div>
+        <div class="pos-table-row show" id="posTableRow">
+          <label style="font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap;">Table</label>
+          <select class="pos-table-sel" id="posTableSel"></select>
+        </div>
+        <div style="font-size:11px;font-weight:600;color:var(--muted);letter-spacing:0.5px;text-transform:uppercase;margin-bottom:5px;">Payment</div>
+        <div class="pos-payment-row">
+          <button class="pos-pay-btn active" data-pay="onsite">💵 Cash</button>
+          <button class="pos-pay-btn" data-pay="gcash">📱 GCash</button>
+        </div>
+        <div style="margin-bottom:10px;">
+          <input class="adm-inp" id="posCustomerName" placeholder="Customer name (optional)" maxlength="60" style="font-size:13px;padding:7px 11px;"/>
+        </div>
+        <button class="pos-charge-btn" id="posChargeBtn" disabled>Charge ₱0.00</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     PAGE: INVENTORY
+════════════════════════════════════════ -->
+<div class="page" id="page-inventory">
+
+  <!-- Sub-tabs -->
+  <div style="display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:18px;">
+    <button class="inv-subtab active" data-subtab="stock">📦 Stock</button>
+    <button class="inv-subtab" data-subtab="mapping">🔗 Menu Mapping</button>
+  </div>
+
+  <!-- ── SUB-PAGE: STOCK ── -->
+  <div id="invSubStock">
+    <div class="sec-hdr">
+      <div class="sec-title">📦 Inventory Manager</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="filter-btn" id="invAddBtn">＋ Add Item</button>
+        <button class="filter-btn secondary" id="invRefreshBtn">🔄 Refresh</button>
+      </div>
+    </div>
+
+    <div class="stats-row inv-stats">
+      <div class="stat-card s-rose">
+        <div class="stat-label">Total Items</div>
+        <div class="stat-value" id="inv-stat-total">—</div>
+        <div class="stat-sub">In inventory</div>
+      </div>
+      <div class="stat-card s-green">
+        <div class="stat-label">In Stock</div>
+        <div class="stat-value" id="inv-stat-ok">—</div>
+        <div class="stat-sub">Above low threshold</div>
+      </div>
+      <div class="stat-card s-amber">
+        <div class="stat-label">Low Stock</div>
+        <div class="stat-value" id="inv-stat-low">—</div>
+        <div class="stat-sub">Below threshold</div>
+      </div>
+      <div class="stat-card s-blue" style="--color:var(--red);">
+        <div class="stat-label">Out of Stock</div>
+        <div class="stat-value" id="inv-stat-out" style="color:var(--red);">—</div>
+        <div class="stat-sub">Zero quantity</div>
+      </div>
+    </div>
+
+    <div class="filter-bar" style="margin-bottom:14px;">
+      <input class="filter-input" id="invSearch" placeholder="Search inventory…" style="flex:1;min-width:120px;"/>
+      <label>Category</label>
+      <select class="filter-select" id="invCatFilter">
+        <option value="all">All Categories</option>
+      </select>
+      <label>Status</label>
+      <select class="filter-select" id="invStatusFilter">
+        <option value="all">All</option>
+        <option value="ok">In Stock</option>
+        <option value="low">Low Stock</option>
+        <option value="out">Out of Stock</option>
+      </select>
+    </div>
+
+    <div class="inv-grid" id="invGrid">
+      <div class="loading-msg">Loading inventory…</div>
+    </div>
+  </div>
+
+  <!-- ── SUB-PAGE: RECIPE EDITOR ── -->
+  <div id="invSubMapping" style="display:none;">
+    <div class="sec-hdr">
+      <div>
+        <div class="sec-title">📋 Recipe Manager</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px;">Define which ingredients each menu item uses. Quantities auto-deduct from inventory when an order is marked Done.</div>
+      </div>
+      <button class="filter-btn" id="mapAddBtn">＋ Add / Edit Recipe</button>
+    </div>
+    <!-- Recipe list: grouped by menu item -->
+    <div id="mapList">
+      <div class="loading-msg">Loading recipes…</div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════ RECIPE EDITOR MODAL ════════ -->
+<div class="adm-overlay" id="mapAddOverlay">
+  <div class="adm-modal" style="max-width:460px;">
+    <h3 id="mapModalTitle">📋 Recipe Editor</h3>
+    <div class="adm-field">
+      <label>Menu Item Name <span style="font-weight:400;font-size:10px;">(exact name as it appears in orders)</span></label>
+      <input class="adm-inp" id="map-menu-name" placeholder="e.g. Classic Milk Tea, Java Rice" maxlength="80" list="mapMenuNameList"/>
+      <datalist id="mapMenuNameList"></datalist>
+    </div>
+    <div style="font-size:11px;font-weight:600;color:var(--brown);margin-bottom:8px;margin-top:4px;">
+      Ingredients used — set qty to 0 to exclude:
+    </div>
+    <div id="recipeIngredientRows" style="max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px;">
+      <div class="loading-msg" style="padding:16px;">Loading ingredients…</div>
+    </div>
+    <div class="adm-btns" style="margin-top:14px;">
+      <button class="adm-cancel" id="mapModalCancel">Cancel</button>
+      <button class="adm-save" id="mapModalSave">Save Recipe</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════ ADD INVENTORY ITEM MODAL ════════ -->
+<div class="adm-overlay" id="invAddOverlay">
+  <div class="adm-modal" style="max-width:400px;">
+    <h3 id="invModalTitle">📦 Add Inventory Item</h3>
+    <input type="hidden" id="inv-edit-id"/>
+    <div class="adm-field">
+      <label>Item Name</label>
+      <input class="adm-inp" id="inv-name" placeholder="e.g. Brown Sugar Syrup" maxlength="60"/>
+    </div>
+    <div class="adm-field">
+      <label>Category</label>
+      <input class="adm-inp" id="inv-cat" placeholder="e.g. Syrups, Ingredients, Packaging" maxlength="40"/>
+    </div>
+    <div class="adm-field">
+      <label>Unit</label>
+      <input class="adm-inp" id="inv-unit" placeholder="e.g. bottles, kg, pcs, liters" maxlength="20"/>
+    </div>
+    <div class="adm-field">
+      <label>Current Stock</label>
+      <input class="adm-inp" type="number" id="inv-qty" placeholder="0" min="0" step="1"/>
+    </div>
+    <div class="adm-field">
+      <label>Low Stock Threshold <span style="font-weight:400;text-transform:none;letter-spacing:0;">(alert when below)</span></label>
+      <input class="adm-inp" type="number" id="inv-threshold" placeholder="e.g. 5" min="0" step="1"/>
+    </div>
+    <div class="adm-field">
+      <label>Cost per Unit <span style="font-weight:400;text-transform:none;letter-spacing:0;">(₱, optional)</span></label>
+      <input class="adm-inp" type="number" id="inv-cost" placeholder="0.00" min="0" step="0.01"/>
+    </div>
+    <div class="adm-field">
+      <label>Notes <span style="font-weight:400;text-transform:none;letter-spacing:0;">(optional)</span></label>
+      <input class="adm-inp" id="inv-notes" placeholder="Supplier, storage notes…" maxlength="120"/>
+    </div>
+    <div class="adm-btns">
+      <button class="adm-cancel" id="invModalCancel">Cancel</button>
+      <button class="adm-save" id="invModalSave">Save Item</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════ POS RECEIPT MODAL ════════ -->
+<div class="pos-receipt-overlay" id="posReceiptOverlay">
+  <div class="pos-receipt">
+    <div class="pos-receipt-logo">☕ Azalhea's Café</div>
+    <div class="pos-receipt-sub" id="receiptSub">Centro, Santa Ana, Cagayan Valley</div>
+    <hr class="pos-receipt-divider"/>
+    <div id="receiptItems"></div>
+    <hr class="pos-receipt-divider"/>
+    <div class="pos-receipt-row bold"><span>Total</span><span id="receiptTotal"></span></div>
+    <div class="pos-receipt-row bold" id="receiptRunningRow" style="display:none;color:var(--rose);"><span>Running Total</span><span id="receiptRunningTotal"></span></div>
+    <div class="pos-receipt-row"><span>Payment</span><span id="receiptPayment"></span></div>
+    <div class="pos-receipt-row"><span>Type</span><span id="receiptType"></span></div>
+    <div class="pos-receipt-row" id="receiptTableRow"><span>Table</span><span id="receiptTable"></span></div>
+    <div class="pos-receipt-row" id="receiptCustomerRow"><span>Customer</span><span id="receiptCustomer"></span></div>
+    <hr class="pos-receipt-divider"/>
+    <div class="pos-receipt-row" style="font-size:10px;color:var(--muted);"><span>Order #</span><span id="receiptOrderNum"></span></div>
+    <div class="pos-receipt-row" style="font-size:10px;color:var(--muted);"><span>Time</span><span id="receiptTime"></span></div>
+    <div class="pos-receipt-thank">Thank you for dining with us! 💖</div>
+    <div class="pos-receipt-btns">
+      <button class="adm-cancel" id="receiptClose" style="flex:1;">Close</button>
+      <button class="adm-save" id="receiptPrint" style="flex:1;">🖨 Print</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════ ADD-ON ORDER CONFIRM MODAL ════════ -->
+<div class="confirm-overlay" id="posAddOnOverlay">
+  <div class="confirm-box" style="max-width:360px;">
+    <h4 style="margin-bottom:6px;">➕ Add to Existing Order?</h4>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:4px;">
+      Table <strong id="posAddOnTableNum"></strong> is currently occupied by <strong id="posAddOnCustomer"></strong>
+      (<span id="posAddOnStatus"></span>).
+    </p>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:16px;">
+      Add <strong id="posAddOnNewTotal"></strong> worth of items to their existing order?
+    </p>
+    <div class="confirm-btns">
+      <button class="conf-no"  id="posAddOnCancel">Cancel</button>
+      <button class="conf-yes" id="posAddOnConfirm" style="background:var(--rose);">➕ Add to Order</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════ SIZE PICKER POPOVER ════════ -->
+<div class="pos-size-pop" id="posSizePop" style="display:none;"></div>
+
+<!-- ════════════════════════════════════════
+     PAGE: TABLE VIEW
+════════════════════════════════════════ -->
+<div class="page" id="page-tables">
+  <div class="sec-hdr">
+    <div class="sec-title">Table View — Dine-in Overview</div>
+    <button class="filter-btn secondary" id="refreshTables">🔄 Refresh</button>
+  </div>
+  <div class="tables-legend">
+    <div class="legend-item"><div class="legend-dot empty"></div> Empty</div>
+    <div class="legend-item"><div class="legend-dot occupied"></div> Occupied (order active)</div>
+    <div class="legend-item"><div class="legend-dot ready"></div> Order Ready</div>
+  </div>
+  <div class="tables-grid" id="tablesGrid">
+    <div class="loading-msg">Loading tables...</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     PAGE: REVENUE (daily + monthly, date filter)
+════════════════════════════════════════ -->
+<div class="page" id="page-revenue">
+
+  <!-- Summary stat cards -->
+  <div class="stats-row cols-5">
+    <div class="stat-card s-rose">
+      <div class="stat-label">Daily Revenue</div>
+      <div class="stat-value" id="rev-daily">—</div>
+      <div class="stat-sub" id="rev-daily-sub">Today</div>
+    </div>
+    <div class="stat-card s-green">
+      <div class="stat-label">Monthly Revenue</div>
+      <div class="stat-value" id="rev-monthly">—</div>
+      <div class="stat-sub" id="rev-monthly-sub">This month</div>
+    </div>
+    <div class="stat-card s-amber">
+      <div class="stat-label">Orders (Range)</div>
+      <div class="stat-value" id="rev-count">—</div>
+      <div class="stat-sub">In selected period</div>
+    </div>
+    <div class="stat-card s-blue">
+      <div class="stat-label">Revenue (Range)</div>
+      <div class="stat-value" id="rev-range-total">—</div>
+      <div class="stat-sub">Excl. cancelled</div>
+    </div>
+    <div class="stat-card s-purple">
+      <div class="stat-label">Avg. Order</div>
+      <div class="stat-value" id="rev-avg">—</div>
+      <div class="stat-sub">In selected period</div>
+    </div>
+  </div>
+
+  <!-- Date/time filter -->
+  <div class="filter-bar">
+    <label>From</label>
+    <input type="date" class="filter-input" id="rev-from"/>
+    <input type="time" class="filter-input" id="rev-from-time" value="00:00"/>
+    <div class="filter-divider"></div>
+    <label>To</label>
+    <input type="date" class="filter-input" id="rev-to"/>
+    <input type="time" class="filter-input" id="rev-to-time" value="23:59"/>
+    <div class="filter-divider"></div>
+    <label>Status</label>
+    <select class="filter-select" id="rev-status">
+      <option value="all">All statuses</option>
+      <option value="done">Done</option>
+      <option value="pending">Pending</option>
+      <option value="preparing">Preparing</option>
+      <option value="ready">Ready</option>
+      <option value="cancelled">Cancelled</option>
+    </select>
+    <div class="filter-divider"></div>
+    <label>Payment</label>
+    <select class="filter-select" id="rev-payment">
+      <option value="all">All payments</option>
+      <option value="gcash">GCash</option>
+      <option value="cod">COD</option>
+      <option value="onsite">Onsite</option>
+    </select>
+    <button class="filter-btn" id="rev-apply">Apply Filter</button>
+    <button class="filter-btn secondary" id="rev-reset">Reset</button>
+    <button class="filter-btn secondary" id="rev-export">⬇ Export CSV</button>
+  </div>
+
+  <!-- Revenue table -->
+  <div class="sec-hdr">
+    <div class="sec-title" id="rev-table-title">Order History</div>
+    <div class="page-info" id="rev-page-info"></div>
+  </div>
+  <div class="rev-table-wrap">
+    <table class="rev-table" id="revTable">
+      <thead>
+        <tr>
+          <th>Order #</th>
+          <th>Date &amp; Time</th>
+          <th>Customer</th>
+          <th class="hide-mobile">Contact</th>
+          <th>Items</th>
+          <th class="hide-mobile">Type</th>
+          <th>Payment</th>
+          <th>Status</th>
+          <th class="td-right">Total</th>
+        </tr>
+      </thead>
+      <tbody id="revTableBody">
+        <tr><td colspan="9" class="loading-msg"><span class="spin">⏳</span> Loading...</td></tr>
+      </tbody>
+      <tfoot id="revTableFoot"></tfoot>
+    </table>
+  </div>
+  <div class="pagination">
+    <div class="page-info" id="rev-pagination-info">—</div>
+    <div class="page-btns" id="rev-page-btns"></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     PAGE: SALES ANALYTICS
+════════════════════════════════════════ -->
+<div class="page" id="page-sales">
+
+  <!-- Summary stats -->
+  <div class="stats-row">
+    <div class="stat-card s-rose">
+      <div class="stat-label">This Week</div>
+      <div class="stat-value" id="sales-week">—</div>
+      <div class="stat-sub">Mon–Sun</div>
+    </div>
+    <div class="stat-card s-green">
+      <div class="stat-label">This Month</div>
+      <div class="stat-value" id="sales-month">—</div>
+      <div class="stat-sub" id="sales-month-sub">Loading...</div>
+    </div>
+    <div class="stat-card s-amber">
+      <div class="stat-label">GCash</div>
+      <div class="stat-value" id="sales-gcash-pct">—</div>
+      <div class="stat-sub">of payments</div>
+    </div>
+    <div class="stat-card s-blue">
+      <div class="stat-label">COD / Onsite</div>
+      <div class="stat-value" id="sales-cod-pct">—</div>
+      <div class="stat-sub">of payments</div>
+    </div>
+  </div>
+
+  <!-- Analytics date range filter -->
+  <div class="filter-bar">
+    <label>Period</label>
+    <select class="filter-select" id="sales-period">
+      <option value="week">This Week</option>
+      <option value="month">This Month</option>
+      <option value="custom">Custom Range</option>
+    </select>
+    <div id="sales-custom-wrap" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;">
+      <input type="date" class="filter-input" id="sales-from"/>
+      <span style="font-size:12px;color:var(--muted);">to</span>
+      <input type="date" class="filter-input" id="sales-to"/>
+    </div>
+    <button class="filter-btn" id="sales-apply">Load Analytics</button>
+  </div>
+
+  <div class="sales-grid">
+    <div class="chart-card">
+      <div class="chart-title">Top Selling Categories</div>
+      <div class="bar-chart" id="chartTopCats"><div class="loading-msg">Select period and load.</div></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title" id="salesChartTitle">Daily Sales (₱)</div>
+      <div class="bar-chart" id="chartWeekly"><div class="loading-msg">Select period and load.</div></div>
+    </div>
+    <div class="chart-card full">
+      <div class="chart-title">Orders Log</div>
+      <div id="todayLog"><div class="loading-msg">Select period and load.</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     PAGE: MENU
+════════════════════════════════════════ -->
+<div class="page" id="page-menu">
+  <div class="sec-hdr">
+    <div class="sec-title">Menu Manager</div>
+    <div class="menu-action-btns">
+      <button class="filter-btn" id="addItemBtn">＋ Add Item</button>
+      <button class="filter-btn secondary" id="addTabBtn">＋ Add Tab</button>
+      <button class="filter-btn secondary" id="refreshMenu">🔄 Refresh</button>
+    </div>
+  </div>
+  <div class="menu-cat-bar" id="menuCatBar"></div>
+  <div class="menu-mgr" id="menuMgr"><div class="loading-msg">Loading menu...</div></div>
+</div>
+
+<!-- ════════ ADD ITEM MODAL ════════ -->
+<div class="adm-overlay" id="addItemOverlay">
+  <div class="adm-modal">
+    <h3>➕ Add Menu Item</h3>
+    <div class="adm-field">
+      <label>Category Tab</label>
+      <select class="adm-sel" id="ai-cat"></select>
+    </div>
+    <div class="adm-field">
+      <label>Item Name</label>
+      <input class="adm-inp" id="ai-name" placeholder="e.g. Taro Milktea" maxlength="60"/>
+    </div>
+    <div class="adm-field">
+      <label>Image URL <span style="font-weight:400;text-transform:none;letter-spacing:0;">(optional)</span></label>
+      <input class="adm-inp" id="ai-img" placeholder="https://..." maxlength="500"/>
+    </div>
+    <div class="adm-field">
+      <label>Sizes &amp; Prices</label>
+      <div class="adm-sizes" id="ai-sizes"></div>
+      <button class="adm-add-sz" id="ai-add-sz">+ Add Size / Variant</button>
+    </div>
+    <div class="adm-field">
+      <div class="adm-avail-row">
+        <label class="adm-tog">
+          <input type="checkbox" id="ai-avail" checked/>
+          <span class="adm-tog-sl"></span>
+        </label>
+        <span>Available</span>
+      </div>
+    </div>
+    <div class="adm-btns">
+      <button class="adm-cancel" id="ai-cancel">Cancel</button>
+      <button class="adm-save"   id="ai-save">Save Item</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════ ADD TAB MODAL ════════ -->
+<div class="adm-overlay" id="addTabOverlay">
+  <div class="adm-modal" style="max-width:360px;">
+    <h3>🗂 Add New Tab</h3>
+    <div class="adm-field">
+      <label>Tab Name</label>
+      <input class="adm-inp" id="at-name" placeholder="e.g. Snacks" maxlength="40"/>
+    </div>
+    <div class="adm-field">
+      <label>Icon (emoji)</label>
+      <input class="adm-inp" id="at-icon" placeholder="🍟" maxlength="4" style="font-size:20px;text-align:center;"/>
+    </div>
+    <div class="adm-btns">
+      <button class="adm-cancel" id="at-cancel">Cancel</button>
+      <button class="adm-save"   id="at-save">Create Tab</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════ CONFIRM MODAL ════════ -->
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-box">
+    <h4 id="conf-title">Are you sure?</h4>
+    <p  id="conf-msg">This cannot be undone.</p>
+    <div class="confirm-btns">
+      <button class="conf-no"  id="conf-no">Cancel</button>
+      <button class="conf-yes" id="conf-yes">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════ ADMIN CHAT PANEL ════════ -->
+<div class="chat-panel-overlay" id="adminChatOverlay">
+  <div class="chat-panel">
+    <div class="chat-panel-hdr">
+      <div class="chat-panel-hdr-left">
+        <div class="chat-panel-avatar">👤</div>
+        <div>
+          <div class="chat-panel-name" id="adminChatName">Customer</div>
+          <div class="chat-panel-sub" id="adminChatSub">Order #—</div>
+        </div>
+      </div>
+      <button class="chat-panel-close" id="adminChatClose">✕</button>
+    </div>
+    <div class="chat-panel-messages" id="adminChatMessages">
+      <div class="acp-empty">No messages yet.</div>
+    </div>
+    <div class="chat-panel-input-row">
+      <input class="chat-panel-input" id="adminChatInput" placeholder="Reply to customer…" maxlength="300" autocomplete="off"/>
+      <button class="chat-panel-send" id="adminChatSend">➤</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════ SUPABASE + SCRIPTS ════════ -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="sound.js"></script>
+<script src="ui.js"></script>
+<script src="inventory.js"></script>
+<script src="orders.js"></script>
+<script src="tables.js"></script>
+<script src="revenue.js"></script>
+<script src="sales.js"></script>
+<script src="menu.js"></script>
+<script src="chat.js"></script>
+<script src="pos.js"></script>
+</body>
+</html>
